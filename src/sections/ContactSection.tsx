@@ -1,6 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, Info, Loader2, Send } from 'lucide-react';
 import { SITE_CONFIG } from '../config/siteConfig';
+import {
+  EMAIL_REGEX,
+  INQUIRY_LIMITS,
+  notifyServerEmail,
+  submitInquiryToInbox,
+} from '../lib/inquiries';
 
 interface ContactSectionProps {
   preferredProjectType: string;
@@ -25,10 +31,9 @@ type SubmitState =
   | { status: 'idle' }
   | { status: 'submitting' }
   | { status: 'success'; message: string }
-  | { status: 'unconfigured'; message: string }
+  | { status: 'saved_no_email'; message: string }
   | { status: 'error'; message: string };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PROJECT_TYPES: readonly string[] = SITE_CONFIG.contact.projectTypes;
 
 export function ContactSection({ preferredProjectType }: ContactSectionProps) {
@@ -55,13 +60,13 @@ export function ContactSection({ preferredProjectType }: ContactSectionProps) {
     const email = data.email.trim();
     const message = data.message.trim();
 
-    if (name.length < 2) {
+    if (name.length < INQUIRY_LIMITS.nameMin) {
       nextErrors.name = 'Please enter your name.';
-    } else if (name.length > 100) {
-      nextErrors.name = 'Name must be 100 characters or fewer.';
+    } else if (name.length > INQUIRY_LIMITS.nameMax) {
+      nextErrors.name = `Name must be ${INQUIRY_LIMITS.nameMax} characters or fewer.`;
     }
 
-    if (!EMAIL_PATTERN.test(email)) {
+    if (!EMAIL_REGEX.test(email) || email.length > INQUIRY_LIMITS.emailMax) {
       nextErrors.email = 'Please enter a valid email address.';
     }
 
@@ -69,10 +74,10 @@ export function ContactSection({ preferredProjectType }: ContactSectionProps) {
       nextErrors.projectType = 'Please select a project type.';
     }
 
-    if (message.length < 15) {
+    if (message.length < INQUIRY_LIMITS.messageMin) {
       nextErrors.message = 'Please share at least a brief description (15+ characters).';
-    } else if (message.length > 2500) {
-      nextErrors.message = 'Message must be 2,500 characters or fewer.';
+    } else if (message.length > INQUIRY_LIMITS.messageMax) {
+      nextErrors.message = `Message must be ${INQUIRY_LIMITS.messageMax} characters or fewer.`;
     }
 
     return nextErrors;
@@ -81,6 +86,14 @@ export function ContactSection({ preferredProjectType }: ContactSectionProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitState({ status: 'idle' });
+
+    if (values.website.trim().length > 0) {
+      setSubmitState({
+        status: 'error',
+        message: 'Submission could not be accepted. Please try again.',
+      });
+      return;
+    }
 
     const validationErrors = validate(values);
     setErrors(validationErrors);
@@ -91,70 +104,56 @@ export function ContactSection({ preferredProjectType }: ContactSectionProps) {
 
     setSubmitState({ status: 'submitting' });
 
+    const elapsedMs = Math.max(0, Date.now() - formLoadedAt);
+    const cleaned = {
+      name: values.name.trim(),
+      email: values.email.trim(),
+      projectType: values.projectType,
+      message: values.message.trim(),
+    };
+
     try {
-      const response = await fetch(SITE_CONFIG.contact.endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: values.name.trim(),
-          email: values.email.trim(),
-          projectType: values.projectType,
-          message: values.message.trim(),
-          website: values.website,
-          elapsedMs: Math.max(0, Date.now() - formLoadedAt),
-        }),
+      // 1. Primary durable destination: save straight to the private Firestore Studio Inbox
+      const saved = await submitInquiryToInbox({
+        ...cleaned,
+        source: 'website_contact',
       });
 
-      const contentType = response.headers.get('content-type') || '';
-      const payload = contentType.includes('application/json')
-        ? await response.json()
-        : null;
+      // 2. Secondary instant alert: trigger server-side Resend / webhook notification
+      const emailOutcome = await notifyServerEmail({
+        ...cleaned,
+        website: values.website,
+        elapsedMs,
+        inquiryId: saved.id,
+      });
 
-      if (response.ok && payload?.ok) {
+      setValues({
+        name: '',
+        email: '',
+        projectType: PROJECT_TYPES[0],
+        message: '',
+        website: '',
+      });
+      setErrors({});
+
+      if (emailOutcome === 'sent') {
         setSubmitState({
           status: 'success',
           message:
-            payload.message ||
-            'Your message has been delivered. We will review your inquiry and follow up.',
+            'Thank you. Your inquiry has been saved to our Studio Inbox and an email alert has been sent.',
         });
-        setValues({
-          name: '',
-          email: '',
-          projectType: SITE_CONFIG.contact.projectTypes[0],
-          message: '',
-          website: '',
-        });
-        setErrors({});
-        return;
-      }
-
-      if (response.status === 503 && payload?.code === 'DELIVERY_NOT_CONFIGURED') {
+      } else {
         setSubmitState({
-          status: 'unconfigured',
+          status: 'saved_no_email',
           message:
-            payload.message ||
-            'Your inquiry passed validation, but backend email delivery is not configured yet. No message was sent.',
+            'Thank you. Your inquiry has been saved securely to the EW Digital Labs Studio Inbox. (Email alerts will also send once RESEND_API_KEY is configured.)',
         });
-        return;
       }
-
-      if (payload?.errors && typeof payload.errors === 'object') {
-        setErrors(payload.errors as FormErrors);
-      }
-
-      setSubmitState({
-        status: 'error',
-        message:
-          payload?.message ||
-          'We could not deliver your message right now. Please try again later.',
-      });
     } catch {
       setSubmitState({
         status: 'error',
         message:
-          'Unable to reach the contact service. Check your connection and verify the backend endpoint is active.',
+          'We could not save your inquiry right now. Please check your connection and try again.',
       });
     }
   }
@@ -381,10 +380,10 @@ export function ContactSection({ preferredProjectType }: ContactSectionProps) {
                 </div>
               )}
 
-              {submitState.status === 'unconfigured' && (
+              {submitState.status === 'saved_no_email' && (
                 <div
                   role="status"
-                  className="mt-5 flex items-start gap-3 rounded-xl border border-[#FFAF50]/35 bg-[#FFAF50]/10 p-4 text-sm text-[#FFAF50]"
+                  className="mt-5 flex items-start gap-3 rounded-xl border border-[#46D291]/30 bg-[#46D291]/10 p-4 text-sm text-[#46D291]"
                 >
                   <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <p>{submitState.message}</p>

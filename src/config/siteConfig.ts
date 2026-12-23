@@ -32,6 +32,14 @@ export interface ProductItem {
   externalUrl: string | null;
   externalUrlLabel: string;
   highlights: string[];
+  details: string[];
+}
+
+export interface ProcessStep {
+  number: string;
+  title: string;
+  description: string;
+  icon: 'compass' | 'wrench' | 'rocket';
 }
 
 export interface ProjectItem {
@@ -56,6 +64,7 @@ export const SITE_ASSETS = {
   heroVisual: '/src/assets/images/ew_hero_abstract_tech_1798035486751.jpg',
   studioWorkspace: '/src/assets/images/ew_studio_workspace_1798035487333.jpg',
   digitalControlMockup: '/src/assets/images/ew_digital_control_mockup_1798035487189.jpg',
+  ogShareCard: '/src/assets/images/ew_og_share_card_1798038635366.jpg',
 } as const;
 
 export const SITE_CONFIG = {
@@ -79,6 +88,11 @@ export const SITE_CONFIG = {
     location: '',
     availabilityNote: 'Accepting inquiries for software, web, and automation projects.',
     endpoint: '/api/contact',
+    /**
+     * Optional Cloudflare Turnstile public site key for extra bot protection on Cloudflare Pages.
+     * Leave empty until configured in Cloudflare dashboard.
+     */
+    turnstileSiteKey: '',
     projectTypes: [
       'Software Development',
       'Website Development',
@@ -153,6 +167,29 @@ export const SITE_CONFIG = {
       accent: 'green',
     },
   ] as ServiceItem[],
+  processSteps: [
+    {
+      number: '01.',
+      title: 'Discovery',
+      description:
+        'Define goals, practical scope, and technical requirements before writing code.',
+      icon: 'compass',
+    },
+    {
+      number: '02.',
+      title: 'Build',
+      description:
+        'Design and engineer clean, maintainable software with clear progress milestones.',
+      icon: 'wrench',
+    },
+    {
+      number: '03.',
+      title: 'Launch',
+      description:
+        'Verify quality, deploy securely, and hand over a dependable digital product.',
+      icon: 'rocket',
+    },
+  ] as ProcessStep[],
   products: [
     {
       id: 'digital-control',
@@ -172,6 +209,11 @@ export const SITE_CONFIG = {
         'Intentional focus workflows',
         'Distraction management',
         'Healthier daily screen habits',
+      ],
+      details: [
+        'Focused session controls designed to help reduce unplanned screen checking.',
+        'Clear, minimal interface built around calm habits rather than noisy notifications.',
+        'Currently in active development — release timing and store link will be published here once finalized.',
       ],
     },
   ] as ProductItem[],

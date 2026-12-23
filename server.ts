@@ -252,6 +252,92 @@ async function handleContactPost(req: Request, res: Response) {
   }
 }
 
+async function handleWaitlistNotifyPost(req: Request, res: Response) {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (isRateLimited(`wl:${clientIp}`)) {
+    res.status(429).json({
+      ok: false,
+      code: 'RATE_LIMITED',
+      message: 'Too many requests. Please wait a few minutes and try again.',
+    });
+    return;
+  }
+
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  if (cleanText(body.website, 200).length > 0) {
+    res.status(400).json({ ok: false, code: 'SPAM_DETECTED', message: 'Rejected.' });
+    return;
+  }
+
+  const email = cleanText(body.email, 254);
+  const name = cleanText(body.name, 100);
+  const productId = cleanText(body.productId, 60);
+
+  if (!EMAIL_PATTERN.test(email) || productId !== 'digital-control') {
+    res.status(400).json({ ok: false, code: 'VALIDATION_ERROR', message: 'Invalid waitlist payload.' });
+    return;
+  }
+
+  const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
+  const contactFromEmail = process.env.CONTACT_FROM_EMAIL?.trim() || '';
+  const contactToEmail = process.env.CONTACT_TO_EMAIL?.trim() || '';
+  const webhookUrlRaw = process.env.CONTACT_WEBHOOK_URL?.trim() || '';
+  const hasResend = Boolean(resendApiKey && contactFromEmail && contactToEmail);
+  const safeWebhookUrl = webhookUrlRaw ? isSafeWebhookUrl(webhookUrlRaw) : null;
+
+  if (!hasResend && !safeWebhookUrl) {
+    res.status(503).json({ ok: false, code: 'DELIVERY_NOT_CONFIGURED', message: 'Email alert not configured.' });
+    return;
+  }
+
+  try {
+    if (hasResend) {
+      const resendResponse = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: contactFromEmail,
+          to: [contactToEmail],
+          reply_to: email,
+          subject: `[EW Digital Labs] New Digital Control Early-Access Signup`,
+          text: `New waitlist signup for Digital Control\nEmail: ${email}\nName: ${name || 'Not provided'}`,
+          html: `<div style="font-family:sans-serif;color:#111827;"><h2>New Digital Control Waitlist Signup</h2><p><strong>Email:</strong> ${escapeHtml(email)}</p><p><strong>Name:</strong> ${escapeHtml(name || 'Not provided')}</p></div>`,
+        }),
+      });
+      if (!resendResponse.ok) {
+        res.status(502).json({ ok: false, code: 'DELIVERY_FAILED', message: 'Email alert failed.' });
+        return;
+      }
+      res.status(200).json({ ok: true });
+      return;
+    }
+
+    if (safeWebhookUrl) {
+      const webhookResponse = await fetch(safeWebhookUrl.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'EW Digital Labs Waitlist',
+          productId,
+          email,
+          name,
+          submittedAt: new Date().toISOString(),
+        }),
+      });
+      if (!webhookResponse.ok) {
+        res.status(502).json({ ok: false, code: 'DELIVERY_FAILED', message: 'Webhook failed.' });
+        return;
+      }
+      res.status(200).json({ ok: true });
+    }
+  } catch {
+    res.status(502).json({ ok: false, code: 'DELIVERY_ERROR', message: 'Unable to send alert.' });
+  }
+}
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
@@ -266,6 +352,7 @@ async function startServer() {
   app.use(express.json({ limit: '16kb' }));
 
   app.post('/api/contact', handleContactPost);
+  app.post('/api/waitlist-notify', handleWaitlistNotifyPost);
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });

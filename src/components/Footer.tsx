@@ -4,9 +4,10 @@ import { BrandLogo } from './BrandLogo';
 interface FooterProps {
   onNavigate: (href: string) => void;
   onOpenLegal: (path: '/privacy' | '/terms') => void;
+  onOpenAdmin: () => void;
 }
 
-export function Footer({ onNavigate, onOpenLegal }: FooterProps) {
+export function Footer({ onNavigate, onOpenLegal, onOpenAdmin }: FooterProps) {
   const currentYear = new Date().getFullYear();
   const activeSocialLinks = SITE_CONFIG.socialLinks.filter(
     (item) => item.url && item.url.trim().length > 0 && /^https?:\/\//i.test(item.url.trim())
@@ -142,6 +143,16 @@ export function Footer({ onNavigate, onOpenLegal }: FooterProps) {
               className="text-xs font-medium text-[#A5AAB9] transition-colors hover:text-white"
             >
               Terms of Service
+            </a>
+            <a
+              href="/admin"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenAdmin();
+              }}
+              className="text-xs font-medium text-[#A5AAB9]/80 transition-colors hover:text-[#9164FF]"
+            >
+              Studio Inbox
             </a>
           </div>
         </div>

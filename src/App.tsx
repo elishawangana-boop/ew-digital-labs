@@ -1,32 +1,39 @@
 import { useEffect, useState } from 'react';
+import { AdminInboxPage } from './components/AdminInboxPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LegalPage } from './components/LegalPage';
-import { SITE_CONFIG } from './config/siteConfig';
+import { ProductDetailDrawer } from './components/ProductDetailDrawer';
+import { SITE_CONFIG, type ProductItem } from './config/siteConfig';
 import { AboutSection } from './sections/AboutSection';
 import { ContactSection } from './sections/ContactSection';
 import { HeroSection } from './sections/HeroSection';
 import { PortfolioSection } from './sections/PortfolioSection';
+import { ProcessSection } from './sections/ProcessSection';
 import { ProductsSection } from './sections/ProductsSection';
 import { ServicesSection } from './sections/ServicesSection';
 
-function normalizePath(pathname: string): '/' | '/privacy' | '/terms' {
+type AppRoute = '/' | '/privacy' | '/terms' | '/admin';
+
+function normalizePath(pathname: string): AppRoute {
   const cleaned = pathname.replace(/\/+$/, '') || '/';
   if (cleaned === '/privacy') return '/privacy';
   if (cleaned === '/terms') return '/terms';
+  if (cleaned === '/admin') return '/admin';
   return '/';
 }
 
 export default function App() {
-  const [currentPath, setCurrentPath] = useState<'/' | '/privacy' | '/terms'>(() =>
+  const [currentPath, setCurrentPath] = useState<AppRoute>(() =>
     typeof window !== 'undefined' ? normalizePath(window.location.pathname) : '/'
   );
   const [activeSection, setActiveSection] = useState<string>('home');
   const [preferredProjectType, setPreferredProjectType] = useState<string>(
     SITE_CONFIG.contact.projectTypes[0]
   );
+  const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(null);
 
-  // Sync browser back/forward navigation
   useEffect(() => {
     const handlePopState = () => {
       setCurrentPath(normalizePath(window.location.pathname));
@@ -35,11 +42,10 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Update active section indicator as the user scrolls on the main page
   useEffect(() => {
     if (currentPath !== '/') return;
 
-    const sectionIds = ['home', 'about', 'services', 'products', 'work', 'contact'];
+    const sectionIds = ['home', 'about', 'services', 'process', 'products', 'work', 'contact'];
     const elements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));
@@ -53,8 +59,13 @@ export default function App() {
           .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
         if (visible.length > 0) {
           const id = visible[0].target.id;
-          // Map portfolio scroll anchor cleanly to Products in top nav
-          setActiveSection(id === 'work' ? 'products' : id);
+          if (id === 'work') {
+            setActiveSection('products');
+          } else if (id === 'process') {
+            setActiveSection('services');
+          } else {
+            setActiveSection(id);
+          }
         }
       },
       {
@@ -88,7 +99,7 @@ export default function App() {
     }
   };
 
-  const openLegalPage = (path: '/privacy' | '/terms') => {
+  const navigateRoute = (path: AppRoute) => {
     window.history.pushState({}, '', path);
     setCurrentPath(path);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -106,54 +117,77 @@ export default function App() {
     scrollToSection('#contact');
   };
 
+  const handleOpenProductDetails = (productId: string) => {
+    const found = SITE_CONFIG.products.find((item) => item.id === productId) || null;
+    setSelectedProduct(found);
+  };
+
   const handleProjectAction = (projectTitle: string, productId?: string) => {
     if (productId) {
-      scrollToSection('#products');
+      handleOpenProductDetails(productId);
       return;
     }
     handleInquireProduct(projectTitle);
   };
 
   return (
-    <div className="min-h-screen bg-[#0C0E17] text-white">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[#9164FF] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
-      >
-        Skip to content
-      </a>
+    <ErrorBoundary>
+      <div className="min-h-screen bg-[#0C0E17] text-white">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[#9164FF] focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+        >
+          Skip to content
+        </a>
 
-      <Header
-        activeSection={activeSection}
-        currentPath={currentPath}
-        onNavigate={scrollToSection}
-      />
+        <Header
+          activeSection={activeSection}
+          currentPath={currentPath}
+          onNavigate={scrollToSection}
+        />
 
-      {currentPath === '/' ? (
-        <main id="main-content">
-          <HeroSection
-            onExploreWork={() => scrollToSection('#products')}
+        {currentPath === '/' && (
+          <main id="main-content">
+            <HeroSection
+              onExploreWork={() => scrollToSection('#products')}
+              onContact={() => scrollToSection('#contact')}
+            />
+            <AboutSection />
+            <ServicesSection onSelectService={handleSelectService} />
+            <ProcessSection />
+            <ProductsSection
+              onInquireProduct={handleInquireProduct}
+              onOpenProductDetails={handleOpenProductDetails}
+            />
+            <PortfolioSection onProjectAction={handleProjectAction} />
+            <ContactSection preferredProjectType={preferredProjectType} />
+          </main>
+        )}
+
+        {(currentPath === '/privacy' || currentPath === '/terms') && (
+          <LegalPage
+            type={currentPath === '/privacy' ? 'privacy' : 'terms'}
+            onBack={() => navigateRoute('/')}
             onContact={() => scrollToSection('#contact')}
           />
-          <AboutSection />
-          <ServicesSection onSelectService={handleSelectService} />
-          <ProductsSection onInquireProduct={handleInquireProduct} />
-          <PortfolioSection onProjectAction={handleProjectAction} />
-          <ContactSection preferredProjectType={preferredProjectType} />
-        </main>
-      ) : (
-        <LegalPage
-          type={currentPath === '/privacy' ? 'privacy' : 'terms'}
-          onBack={() => {
-            window.history.pushState({}, '', '/');
-            setCurrentPath('/');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onContact={() => scrollToSection('#contact')}
-        />
-      )}
+        )}
 
-      <Footer onNavigate={scrollToSection} onOpenLegal={openLegalPage} />
-    </div>
+        {currentPath === '/admin' && (
+          <AdminInboxPage onBack={() => navigateRoute('/')} />
+        )}
+
+        <Footer
+          onNavigate={scrollToSection}
+          onOpenLegal={(path) => navigateRoute(path)}
+          onOpenAdmin={() => navigateRoute('/admin')}
+        />
+
+        <ProductDetailDrawer
+          product={selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+          onInquire={handleInquireProduct}
+        />
+      </div>
+    </ErrorBoundary>
   );
 }

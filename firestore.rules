@@ -1,0 +1,179 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'elishawangana@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 254
+        && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function isValidProjectType(val) {
+      return val is string && val in [
+        'Software Development',
+        'Website Development',
+        'AI & Automation',
+        'Custom Digital Solutions',
+        'Digital Control Inquiry',
+        'General Inquiry'
+      ];
+    }
+
+    function isValidInquiryStatus(val) {
+      return val is string && val in ['new', 'reviewed', 'replied', 'archived'];
+    }
+
+    function isValidInquirySource(val) {
+      return val is string && val in ['website_contact', 'product_drawer'];
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'name',
+          'email',
+          'projectType',
+          'message',
+          'status',
+          'source',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'email',
+          'projectType',
+          'message',
+          'status',
+          'source',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && isValidEmail(data.email)
+        && isValidProjectType(data.projectType)
+        && data.message is string && data.message.size() >= 15 && data.message.size() <= 2500
+        && isValidInquiryStatus(data.status)
+        && isValidInquirySource(data.source)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWaitlistStatus(val) {
+      return val is string && val in ['active', 'notified', 'archived'];
+    }
+
+    function isValidWaitlistSignup(data) {
+      return data.keys().hasAll([
+          'email',
+          'productId',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email',
+          'name',
+          'productId',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidEmail(data.email)
+        && (!('name' in data) || (data.name is string && data.name.size() <= 100))
+        && data.productId is string && data.productId in ['digital-control']
+        && isValidWaitlistStatus(data.status)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Contact Inquiries: public create (strictly validated), strictly admin-only read/update/delete
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().status == 'new'
+        && (!('notes' in incoming()) || incoming().notes == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(inquiryId)
+        && isValidInquiry(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+        && incoming().name == existing().name
+        && incoming().email == existing().email
+        && incoming().projectType == existing().projectType
+        && incoming().message == existing().message
+        && incoming().source == existing().source
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // Product Waitlist Signups: public create (strictly validated), strictly admin-only read/update/delete
+    match /waitlist/{signupId} {
+      allow get: if isValidId(signupId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(signupId)
+        && isValidWaitlistSignup(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(signupId)
+        && isValidWaitlistSignup(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && incoming().email == existing().email
+        && incoming().productId == existing().productId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(signupId);
+    }
+
+    // Admin lookup records: managed strictly outside client SDKs
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+  }
+}

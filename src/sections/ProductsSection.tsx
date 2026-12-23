@@ -4,9 +4,13 @@ import { SafeImage } from '../components/SafeImage';
 
 interface ProductsSectionProps {
   onInquireProduct: (productName: string) => void;
+  onOpenProductDetails: (productId: string) => void;
 }
 
-export function ProductsSection({ onInquireProduct }: ProductsSectionProps) {
+export function ProductsSection({
+  onInquireProduct,
+  onOpenProductDetails,
+}: ProductsSectionProps) {
   return (
     <section
       id="products"
@@ -41,7 +45,12 @@ export function ProductsSection({ onInquireProduct }: ProductsSectionProps) {
                 <div className="grid grid-cols-1 items-stretch lg:grid-cols-12">
                   {/* Visual column */}
                   <div className="relative bg-[#10131f] lg:col-span-6">
-                    <div className="aspect-[4/3] h-full w-full overflow-hidden lg:aspect-auto">
+                    <button
+                      type="button"
+                      onClick={() => onOpenProductDetails(product.id)}
+                      aria-label={`View details for ${product.name}`}
+                      className="block aspect-[4/3] h-full w-full cursor-pointer overflow-hidden text-left lg:aspect-auto"
+                    >
                       <SafeImage
                         src={product.image}
                         alt={product.imageAlt}
@@ -50,7 +59,7 @@ export function ProductsSection({ onInquireProduct }: ProductsSectionProps) {
                         fallbackIcon={<Smartphone className="h-5 w-5" aria-hidden="true" />}
                         className="h-full w-full object-cover object-center transition-transform duration-500 hover:scale-[1.02]"
                       />
-                    </div>
+                    </button>
                   </div>
 
                   {/* Details column */}
@@ -103,17 +112,21 @@ export function ProductsSection({ onInquireProduct }: ProductsSectionProps) {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => onInquireProduct(product.name)}
+                          onClick={() => onOpenProductDetails(product.id)}
                           className="inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#9164FF] px-5 py-2.5 text-sm font-medium text-white whitespace-nowrap transition-colors hover:bg-[#8152f5]"
                         >
-                          Ask About {product.name}
+                          View Details & Early Access
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
 
-                      <span className="text-xs text-[#A5AAB9]">
-                        Release link will be published upon launch.
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onInquireProduct(product.name)}
+                        className="inline-flex min-h-[46px] cursor-pointer items-center justify-center rounded-xl border border-white/12 bg-[#1F2333] px-5 py-2.5 text-sm font-medium text-white whitespace-nowrap transition-colors hover:border-white/25"
+                      >
+                        Send Inquiry
+                      </button>
                     </div>
                   </div>
                 </div>

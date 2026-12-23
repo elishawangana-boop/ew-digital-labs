@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "A project or general inquiry submitted through the EW Digital Labs public contact form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Sender full name.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Sender email address.",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
+        },
+        "projectType": {
+          "type": "string",
+          "description": "Selected service or inquiry category.",
+          "enum": [
+            "Software Development",
+            "Website Development",
+            "AI & Automation",
+            "Custom Digital Solutions",
+            "Digital Control Inquiry",
+            "General Inquiry"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "description": "Inquiry message body.",
+          "minLength": 15,
+          "maxLength": 2500
+        },
+        "status": {
+          "type": "string",
+          "description": "Workflow status managed in the private studio inbox.",
+          "enum": ["new", "reviewed", "replied", "archived"]
+        },
+        "source": {
+          "type": "string",
+          "description": "Form surface where the inquiry originated.",
+          "enum": ["website_contact", "product_drawer"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Private admin note added inside the studio inbox.",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded at submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded at latest modification."
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "projectType",
+        "message",
+        "status",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WaitlistSignup": {
+      "title": "WaitlistSignup",
+      "description": "An early-access signup for an in-development EW Digital Labs product such as Digital Control.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Subscriber email address.",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Optional subscriber name.",
+          "maxLength": 100
+        },
+        "productId": {
+          "type": "string",
+          "description": "Product identifier for early access.",
+          "enum": ["digital-control"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status managed inside the private studio inbox.",
+          "enum": ["active", "notified", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded at signup."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded at latest modification."
+        }
+      },
+      "required": ["email", "productId", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed marker document granting studio inbox access to the mapped Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Publicly creatable, strictly admin-readable and admin-manageable contact inquiries."
+    },
+    "/waitlist/{signupId}": {
+      "schema": { "$ref": "#/entities/WaitlistSignup" },
+      "description": "Publicly creatable, strictly admin-readable and admin-manageable product waitlist entries."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Server-only admin allowlist documents checked by security rules."
+    }
+  }
+}
