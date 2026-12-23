@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ew-bg: #0C0E17;
+  --color-ew-card: #171A27;
+  --color-ew-surface: #1F2333;
+  --color-ew-violet: #9164FF;
+  --color-ew-blue: #4B91FF;
+  --color-ew-cyan: #3CCDDC;
+  --color-ew-green: #46D291;
+  --color-ew-muted: #A5AAB9;
+  --color-ew-white: #FFFFFF;
+  --color-ew-red: #F56473;
+  --color-ew-orange: #FFAF50;
+
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #0C0E17;
+    color: #FFFFFF;
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+    scroll-padding-top: 84px;
+  }
+
+  body {
+    background-color: #0C0E17;
+    color: #FFFFFF;
+    overflow-x: hidden;
+    letter-spacing: 0.005em;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #9164FF;
+    outline-offset: 2px;
+  }
+}
+
+.ew-surface-glow {
+  background: radial-gradient(
+    75% 60% at 70% 35%,
+    rgba(145, 100, 255, 0.14) 0%,
+    rgba(75, 145, 255, 0.08) 42%,
+    rgba(12, 14, 23, 0) 78%
+  );
+}
+
+.ew-subtle-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 20%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

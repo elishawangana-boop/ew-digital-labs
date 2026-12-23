@@ -1,0 +1,6 @@
+{
+  "name": "EW Digital Labs",
+  "description": "Independent software development studio building practical software, modern websites, and intelligent digital solutions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
