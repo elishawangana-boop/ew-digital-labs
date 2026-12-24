@@ -2,145 +2,354 @@
   "entities": {
     "Inquiry": {
       "title": "Inquiry",
-      "description": "A project or general inquiry submitted through the EW Digital Labs public contact form.",
+      "description": "General contact inquiry submitted from the EW Digital Labs website.",
       "type": "object",
       "properties": {
-        "name": {
-          "type": "string",
-          "description": "Sender full name.",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "Sender email address.",
-          "minLength": 5,
-          "maxLength": 254,
-          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
-        },
-        "projectType": {
-          "type": "string",
-          "description": "Selected service or inquiry category.",
-          "enum": [
-            "Software Development",
-            "Website Development",
-            "AI & Automation",
-            "Custom Digital Solutions",
-            "Digital Control Inquiry",
-            "General Inquiry"
-          ]
-        },
-        "message": {
-          "type": "string",
-          "description": "Inquiry message body.",
-          "minLength": 15,
-          "maxLength": 2500
-        },
-        "status": {
-          "type": "string",
-          "description": "Workflow status managed in the private studio inbox.",
-          "enum": ["new", "reviewed", "replied", "archived"]
-        },
-        "source": {
-          "type": "string",
-          "description": "Form surface where the inquiry originated.",
-          "enum": ["website_contact", "product_drawer"]
-        },
-        "notes": {
-          "type": "string",
-          "description": "Private admin note added inside the studio inbox.",
-          "maxLength": 1500
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp recorded at submission."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp recorded at latest modification."
-        }
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 254, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$" },
+        "projectType": { "type": "string", "enum": ["Software Development", "Website Development", "AI & Automation", "Custom Digital Solutions", "Digital Control Inquiry", "General Inquiry"] },
+        "message": { "type": "string", "minLength": 15, "maxLength": 2500 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "replied", "archived"] },
+        "source": { "type": "string", "enum": ["website_contact", "product_drawer"] },
+        "notes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "name",
-        "email",
-        "projectType",
-        "message",
-        "status",
-        "source",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["name", "email", "projectType", "message", "status", "source", "createdAt", "updatedAt"]
     },
     "WaitlistSignup": {
       "title": "WaitlistSignup",
-      "description": "An early-access signup for an in-development EW Digital Labs product such as Digital Control.",
+      "description": "Early-access signup for Digital Control.",
       "type": "object",
       "properties": {
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "Subscriber email address.",
-          "minLength": 5,
-          "maxLength": 254,
-          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
-        },
-        "name": {
-          "type": "string",
-          "description": "Optional subscriber name.",
-          "maxLength": 100
-        },
-        "productId": {
-          "type": "string",
-          "description": "Product identifier for early access.",
-          "enum": ["digital-control"]
-        },
-        "status": {
-          "type": "string",
-          "description": "Lifecycle status managed inside the private studio inbox.",
-          "enum": ["active", "notified", "archived"]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp recorded at signup."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp recorded at latest modification."
-        }
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 254, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "productId": { "type": "string", "enum": ["digital-control"] },
+        "status": { "type": "string", "enum": ["active", "notified", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "productId", "status", "createdAt", "updatedAt"]
     },
     "AdminRecord": {
       "title": "AdminRecord",
-      "description": "Server-managed marker document granting studio inbox access to the mapped Firebase Auth UID.",
+      "description": "Support administrator authorization record managed by the Owner Administrator.",
       "type": "object",
       "properties": {
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 254
-        }
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["support_admin"] },
+        "permissions": { "type": "array", "description": "Bounded list of permission keys (max 10)." },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["email"]
+      "required": ["email", "role", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile with strict role protection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["owner", "support_admin", "client"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "ClientRecord": {
+      "title": "ClientRecord",
+      "description": "EW Digital Labs client profile record.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "organization": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "preferredContact": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "createdAt", "updatedAt"]
+    },
+    "WebsiteRequest": {
+      "title": "WebsiteRequest",
+      "description": "Detailed multi-step website development request submitted by a prospective client.",
+      "type": "object",
+      "properties": {
+        "requestRef": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "businessName": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "preferredContact": { "type": "string", "maxLength": 40 },
+        "projectCategories": { "type": "array" },
+        "customCategoryDetails": { "type": "string", "maxLength": 1500 },
+        "businessSummary": { "type": "string", "maxLength": 1500 },
+        "mainPurpose": { "type": "string", "maxLength": 1000 },
+        "problemSolved": { "type": "string", "maxLength": 1000 },
+        "targetAudience": { "type": "string", "maxLength": 600 },
+        "uniqueValue": { "type": "string", "maxLength": 600 },
+        "isRedesign": { "type": "string", "enum": ["new", "redesign"] },
+        "existingWebsiteUrl": { "type": "string", "maxLength": 300 },
+        "selectedPages": { "type": "array" },
+        "customPages": { "type": "string", "maxLength": 600 },
+        "selectedFeatures": { "type": "array" },
+        "advancedFeatureNotes": { "type": "string", "maxLength": 2000 },
+        "preferredColors": { "type": "string", "maxLength": 300 },
+        "designStyle": { "type": "string", "maxLength": 200 },
+        "referenceWebsites": { "type": "string", "maxLength": 1000 },
+        "referenceLikes": { "type": "string", "maxLength": 1000 },
+        "hasLogo": { "type": "string", "maxLength": 30 },
+        "hasBrandGuidelines": { "type": "string", "maxLength": 30 },
+        "hasContent": { "type": "string", "maxLength": 30 },
+        "referenceFileLinks": { "type": "string", "maxLength": 1000 },
+        "hasDomain": { "type": "string", "maxLength": 30 },
+        "hasHosting": { "type": "string", "maxLength": 30 },
+        "needsMigration": { "type": "string", "maxLength": 30 },
+        "needsSetupAssistance": { "type": "string", "maxLength": 30 },
+        "hasBusinessEmail": { "type": "string", "maxLength": 30 },
+        "thirdPartyIntegrations": { "type": "string", "maxLength": 800 },
+        "budgetRange": { "type": "string", "maxLength": 80 },
+        "desiredStart": { "type": "string", "maxLength": 80 },
+        "desiredLaunch": { "type": "string", "maxLength": 80 },
+        "deadlineFlexible": { "type": "string", "maxLength": 30 },
+        "deadlineReason": { "type": "string", "maxLength": 500 },
+        "additionalRequirements": { "type": "string", "maxLength": 2000 },
+        "competitorWebsites": { "type": "string", "maxLength": 800 },
+        "otherInfo": { "type": "string", "maxLength": 1500 },
+        "supportingDocLinks": { "type": "string", "maxLength": 1000 },
+        "privacyConsent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["new", "under_review", "info_requested", "accepted_for_proposal", "converted", "declined", "archived"] },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestRef", "fullName", "email", "projectCategories", "budgetRange", "privacyConsent", "status", "createdAt", "updatedAt"]
+    },
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Consultation request and appointment managed with Africa/Nairobi default timezone.",
+      "type": "object",
+      "properties": {
+        "refCode": { "type": "string", "maxLength": 40 },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "clientPhone": { "type": "string", "maxLength": 40 },
+        "preferredDate": { "type": "string", "maxLength": 20 },
+        "preferredTime": { "type": "string", "maxLength": 20 },
+        "timezone": { "type": "string", "maxLength": 60 },
+        "format": { "type": "string", "enum": ["online", "phone"] },
+        "topic": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "rescheduled", "reschedule_requested", "completed", "cancelled", "declined"] },
+        "meetingDetails": { "type": "string", "maxLength": 800 },
+        "proposedDate": { "type": "string", "maxLength": 20 },
+        "proposedTime": { "type": "string", "maxLength": 20 },
+        "rescheduleNote": { "type": "string", "maxLength": 600 },
+        "internalNotes": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["refCode", "clientName", "clientEmail", "preferredDate", "preferredTime", "timezone", "format", "topic", "status", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Client website or software project managed through the 13-stage lifecycle.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "scope": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["Inquiry received", "Under review", "Consultation", "Proposal sent", "Awaiting approval", "Confirmed", "Planning", "UI/UX Design", "Development", "Testing", "Client Review", "Final Delivery", "Completed"] },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "targetDate": { "type": "string", "maxLength": 20 },
+        "nextMilestone": { "type": "string", "maxLength": 200 },
+        "previewUrl": { "type": "string", "maxLength": 400 },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "clientName", "clientEmail", "status", "createdAt", "updatedAt"]
+    },
+    "ProjectMilestone": {
+      "title": "ProjectMilestone",
+      "description": "Milestone linked to a project.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 800 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "clientEmail", "title", "completed", "createdAt", "updatedAt"]
+    },
+    "Proposal": {
+      "title": "Proposal",
+      "description": "Quotation and scope proposal shared with a client for explicit acceptance.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "overview": { "type": "string", "maxLength": 2000 },
+        "scopeOfWork": { "type": "string", "maxLength": 3000 },
+        "includedFeatures": { "type": "string", "maxLength": 2000 },
+        "deliverables": { "type": "string", "maxLength": 1500 },
+        "estimatedTimeline": { "type": "string", "maxLength": 120 },
+        "pricingAmount": { "type": "string", "maxLength": 100 },
+        "paymentTerms": { "type": "string", "maxLength": 800 },
+        "exclusions": { "type": "string", "maxLength": 1200 },
+        "validUntil": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["draft", "sent", "accepted", "revision_requested", "declined"] },
+        "clientDecisionNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "clientEmail", "title", "pricingAmount", "status", "createdAt", "updatedAt"]
+    },
+    "ProjectMessage": {
+      "title": "ProjectMessage",
+      "description": "Message exchanged between a client and EW Digital Labs inside a project thread.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "senderEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["studio", "client"] },
+        "category": { "type": "string", "enum": ["message", "update", "support"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "clientEmail", "senderEmail", "senderName", "senderRole", "category", "body", "createdAt"]
+    },
+    "ProjectFile": {
+      "title": "ProjectFile",
+      "description": "Metadata and secure HTTPS link for a project reference, document, or shared asset.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "fileUrl": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "category": { "type": "string", "enum": ["logo", "brand", "content", "reference", "document", "deliverable"] },
+        "version": { "type": "string", "maxLength": 24 },
+        "uploadedByRole": { "type": "string", "enum": ["studio", "client"] },
+        "sharedWithClient": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "clientEmail", "fileName", "fileUrl", "category", "uploadedByRole", "sharedWithClient", "createdAt"]
+    },
+    "Deliverable": {
+      "title": "Deliverable",
+      "description": "Formal deliverable or design preview posted for client review and approval.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "previewUrl": { "type": "string", "maxLength": 500 },
+        "version": { "type": "string", "maxLength": 24 },
+        "status": { "type": "string", "enum": ["ready_for_review", "approved", "changes_requested"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "clientEmail", "title", "status", "createdAt", "updatedAt"]
+    },
+    "Approval": {
+      "title": "Approval",
+      "description": "Timestamped client approval or change request decision.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "deliverableId": { "type": "string", "maxLength": 128 },
+        "clientEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "decision": { "type": "string", "enum": ["approved", "changes_requested"] },
+        "comment": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "deliverableId", "clientEmail", "decision", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for the studio or a specific client.",
+      "type": "object",
+      "properties": {
+        "recipientRole": { "type": "string", "enum": ["studio", "client"] },
+        "recipientEmail": { "type": "string", "maxLength": 254 },
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "enum": ["request", "consultation", "proposal", "message", "approval", "project"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientRole", "recipientEmail", "title", "message", "type", "read", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable record of sensitive administrative actions.",
+      "type": "object",
+      "properties": {
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorEmail", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Configurable studio settings including KSh budget ranges, categories, and consultation availability.",
+      "type": "object",
+      "properties": {
+        "budgetRanges": { "type": "array" },
+        "projectCategories": { "type": "array" },
+        "consultationTimezone": { "type": "string", "maxLength": 60 },
+        "consultationDays": { "type": "array" },
+        "consultationSlots": { "type": "array" },
+        "contactEmail": { "type": "string", "maxLength": 254 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "notificationNote": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["budgetRanges", "projectCategories", "consultationTimezone", "consultationDays", "consultationSlots", "updatedAt"]
     }
   },
   "firestore": {
-    "/inquiries/{inquiryId}": {
-      "schema": { "$ref": "#/entities/Inquiry" },
-      "description": "Publicly creatable, strictly admin-readable and admin-manageable contact inquiries."
-    },
-    "/waitlist/{signupId}": {
-      "schema": { "$ref": "#/entities/WaitlistSignup" },
-      "description": "Publicly creatable, strictly admin-readable and admin-manageable product waitlist entries."
-    },
-    "/admins/{adminId}": {
-      "schema": { "$ref": "#/entities/AdminRecord" },
-      "description": "Server-only admin allowlist documents checked by security rules."
-    }
+    "/inquiries/{inquiryId}": { "schema": { "$ref": "#/entities/Inquiry" }, "description": "General contact inquiries." },
+    "/waitlist/{signupId}": { "schema": { "$ref": "#/entities/WaitlistSignup" }, "description": "Digital Control early-access signups." },
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Support administrator allowlist." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Authenticated user profiles." },
+    "/clients/{clientId}": { "schema": { "$ref": "#/entities/ClientRecord" }, "description": "Client profiles." },
+    "/websiteRequests/{requestId}": { "schema": { "$ref": "#/entities/WebsiteRequest" }, "description": "Multi-step website development requests." },
+    "/consultations/{consultationId}": { "schema": { "$ref": "#/entities/Consultation" }, "description": "Consultation requests & bookings." },
+    "/projects/{projectId}": { "schema": { "$ref": "#/entities/Project" }, "description": "Managed client projects." },
+    "/projectMilestones/{milestoneId}": { "schema": { "$ref": "#/entities/ProjectMilestone" }, "description": "Project milestones." },
+    "/proposals/{proposalId}": { "schema": { "$ref": "#/entities/Proposal" }, "description": "Quotations and proposals." },
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/ProjectMessage" }, "description": "Client-studio project messages." },
+    "/projectFiles/{fileId}": { "schema": { "$ref": "#/entities/ProjectFile" }, "description": "Project file links and metadata." },
+    "/deliverables/{deliverableId}": { "schema": { "$ref": "#/entities/Deliverable" }, "description": "Deliverables and design previews." },
+    "/approvals/{approvalId}": { "schema": { "$ref": "#/entities/Approval" }, "description": "Timestamped client approval decisions." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "In-app notifications." },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable admin audit logs." },
+    "/systemSettings/{settingId}": { "schema": { "$ref": "#/entities/SystemSettings" }, "description": "Publicly readable studio form settings (owner write only)." }
   }
 }

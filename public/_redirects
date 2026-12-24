@@ -1,3 +1,6 @@
+/request-website /index.html 200
+/book-consultation /index.html 200
+/portal /index.html 200
 /privacy /index.html 200
 /terms /index.html 200
 /admin /index.html 200

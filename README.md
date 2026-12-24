@@ -9,27 +9,33 @@ Official corporate website for **EW Digital Labs**, an independent software deve
 ```text
 src/
   assets/images/     # Brand visual assets & social preview card (og:image)
-  components/        # Header, Footer, BrandLogo, LegalPage, SafeImage, ProductDetailDrawer, AdminInboxPage, ErrorBoundary
+  components/        # Header, Footer, BrandLogo, LegalPage, SafeImage, ProductDetailDrawer, WebsiteRequestWizard, ConsultationBookingPage, ClientPortalPage, AdminDashboardPage, admin/*, ErrorBoundary
   config/
     siteConfig.ts    # Centralized company info, services, process steps, products, portfolio, contact & social links
   lib/
     firebase.ts      # Firebase initialization (explicit Enterprise DB ID) & structured error handler
     inquiries.ts     # Validated Firestore submission, admin inbox & optional email alert helpers
-  sections/          # Hero, About, Services, Process, Products, Portfolio, Contact
-  App.tsx            # Single-page layout + /privacy, /terms, and /admin routes
+    platformTypes.ts # Types, workflow stages, KSh budget ranges, categories & URL/date helpers
+    platformApi.ts   # Firestore data layer for requests, consultations, clients, projects, proposals, messages, files, approvals & settings
+  sections/          # Hero, About, Services, Process, WebsiteRequestCta, Products, Portfolio, Contact
+  App.tsx            # Single-page layout + /request-website, /book-consultation, /portal, /admin, /privacy, /terms routes
 public/
   favicon.svg        # Brand favicon
   robots.txt         # Search crawler directives (update domain before launch)
   sitemap.xml        # Sitemap (update domain before launch)
-  _redirects         # Cloudflare Pages SPA fallback routes (/privacy, /terms, /admin)
+  _redirects         # Cloudflare Pages SPA fallback routes
   _headers           # Cloudflare Pages security headers
 functions/api/
-  contact.ts         # Cloudflare Pages Function for POST /api/contact email/webhook alerts
-  waitlist-notify.ts # Cloudflare Pages Function for POST /api/waitlist-notify email/webhook alerts
+  contact.ts              # POST /api/contact email/webhook alerts
+  waitlist-notify.ts      # POST /api/waitlist-notify email/webhook alerts
+  request-notify.ts       # POST /api/request-notify email/webhook alerts
+  consultation-notify.ts  # POST /api/consultation-notify email/webhook alerts
 server.ts            # Express server with Vite middleware & email alert routes
-firestore.rules      # Hardened Firestore security rules
-firebase-blueprint.json # Data model blueprint for inquiries, waitlist & admins
+firestore.rules      # Hardened zero-trust RBAC Firestore security rules
+firebase-blueprint.json # Data model blueprint for all 17 platform collections
 ```
+
+> **Note on file uploads:** Project files in `/portal` and `/admin` store validated HTTPS links (e.g., Google Drive, Dropbox, Figma, OneDrive) rather than base64 blobs in Firestore. Direct binary uploads require enabling Firebase Storage or Cloudflare R2.
 
 ## Dual Live Contact Delivery
 

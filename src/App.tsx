@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
-import { AdminInboxPage } from './components/AdminInboxPage';
+import { AdminDashboardPage } from './components/AdminDashboardPage';
+import { ClientPortalPage } from './components/ClientPortalPage';
+import { ConsultationBookingPage } from './components/ConsultationBookingPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LegalPage } from './components/LegalPage';
 import { ProductDetailDrawer } from './components/ProductDetailDrawer';
+import { WebsiteRequestWizard } from './components/WebsiteRequestWizard';
 import { SITE_CONFIG, type ProductItem } from './config/siteConfig';
 import { AboutSection } from './sections/AboutSection';
 import { ContactSection } from './sections/ContactSection';
@@ -13,14 +16,25 @@ import { PortfolioSection } from './sections/PortfolioSection';
 import { ProcessSection } from './sections/ProcessSection';
 import { ProductsSection } from './sections/ProductsSection';
 import { ServicesSection } from './sections/ServicesSection';
+import { WebsiteRequestCtaSection } from './sections/WebsiteRequestCtaSection';
 
-type AppRoute = '/' | '/privacy' | '/terms' | '/admin';
+type AppRoute =
+  | '/'
+  | '/privacy'
+  | '/terms'
+  | '/admin'
+  | '/request-website'
+  | '/book-consultation'
+  | '/portal';
 
 function normalizePath(pathname: string): AppRoute {
   const cleaned = pathname.replace(/\/+$/, '') || '/';
   if (cleaned === '/privacy') return '/privacy';
   if (cleaned === '/terms') return '/terms';
   if (cleaned === '/admin') return '/admin';
+  if (cleaned === '/request-website') return '/request-website';
+  if (cleaned === '/book-consultation') return '/book-consultation';
+  if (cleaned === '/portal') return '/portal';
   return '/';
 }
 
@@ -144,6 +158,9 @@ export default function App() {
           activeSection={activeSection}
           currentPath={currentPath}
           onNavigate={scrollToSection}
+          onRequestWebsite={() => navigateRoute('/request-website')}
+          onBookConsultation={() => navigateRoute('/book-consultation')}
+          onOpenPortal={() => navigateRoute('/portal')}
         />
 
         {currentPath === '/' && (
@@ -155,6 +172,11 @@ export default function App() {
             <AboutSection />
             <ServicesSection onSelectService={handleSelectService} />
             <ProcessSection />
+            <WebsiteRequestCtaSection
+              onRequestWebsite={() => navigateRoute('/request-website')}
+              onBookConsultation={() => navigateRoute('/book-consultation')}
+              onExploreWork={() => scrollToSection('#work')}
+            />
             <ProductsSection
               onInquireProduct={handleInquireProduct}
               onOpenProductDetails={handleOpenProductDetails}
@@ -162,6 +184,30 @@ export default function App() {
             <PortfolioSection onProjectAction={handleProjectAction} />
             <ContactSection preferredProjectType={preferredProjectType} />
           </main>
+        )}
+
+        {currentPath === '/request-website' && (
+          <WebsiteRequestWizard
+            onBack={() => navigateRoute('/')}
+            onBookConsultation={() => navigateRoute('/book-consultation')}
+            onOpenPrivacy={() => navigateRoute('/privacy')}
+            onOpenPortal={() => navigateRoute('/portal')}
+          />
+        )}
+
+        {currentPath === '/book-consultation' && (
+          <ConsultationBookingPage
+            onBack={() => navigateRoute('/')}
+            onRequestWebsite={() => navigateRoute('/request-website')}
+          />
+        )}
+
+        {currentPath === '/portal' && (
+          <ClientPortalPage
+            onBack={() => navigateRoute('/')}
+            onRequestWebsite={() => navigateRoute('/request-website')}
+            onBookConsultation={() => navigateRoute('/book-consultation')}
+          />
         )}
 
         {(currentPath === '/privacy' || currentPath === '/terms') && (
@@ -173,13 +219,16 @@ export default function App() {
         )}
 
         {currentPath === '/admin' && (
-          <AdminInboxPage onBack={() => navigateRoute('/')} />
+          <AdminDashboardPage onBack={() => navigateRoute('/')} />
         )}
 
         <Footer
           onNavigate={scrollToSection}
           onOpenLegal={(path) => navigateRoute(path)}
           onOpenAdmin={() => navigateRoute('/admin')}
+          onRequestWebsite={() => navigateRoute('/request-website')}
+          onBookConsultation={() => navigateRoute('/book-consultation')}
+          onOpenPortal={() => navigateRoute('/portal')}
         />
 
         <ProductDetailDrawer

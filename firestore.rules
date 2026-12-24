@@ -27,11 +27,16 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'elishawangana@gmail.com';
+    }
+
+    function isSupportAdmin() {
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'elishawangana@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isOwner() || isSupportAdmin();
     }
 
     function isValidEmail(email) {
@@ -41,98 +46,71 @@ service cloud.firestore {
         && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
     }
 
-    function isValidProjectType(val) {
+    function isMatchingClientEmail(email) {
+      return isVerifiedUser() && request.auth.token.email == email;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isSafeHttpsUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 500 && url.matches('^https://.*');
+    }
+
+    function isValidProjectStatus(val) {
       return val is string && val in [
-        'Software Development',
-        'Website Development',
-        'AI & Automation',
-        'Custom Digital Solutions',
-        'Digital Control Inquiry',
-        'General Inquiry'
+        'Inquiry received',
+        'Under review',
+        'Consultation',
+        'Proposal sent',
+        'Awaiting approval',
+        'Confirmed',
+        'Planning',
+        'UI/UX Design',
+        'Development',
+        'Testing',
+        'Client Review',
+        'Final Delivery',
+        'Completed'
       ];
     }
 
-    function isValidInquiryStatus(val) {
-      return val is string && val in ['new', 'reviewed', 'replied', 'archived'];
-    }
-
-    function isValidInquirySource(val) {
-      return val is string && val in ['website_contact', 'product_drawer'];
-    }
-
+    // --- Existing Inquiries ---
     function isValidInquiry(data) {
-      return data.keys().hasAll([
-          'name',
-          'email',
-          'projectType',
-          'message',
-          'status',
-          'source',
-          'createdAt',
-          'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'name',
-          'email',
-          'projectType',
-          'message',
-          'status',
-          'source',
-          'notes',
-          'createdAt',
-          'updatedAt'
-        ])
+      return data.keys().hasAll(['name', 'email', 'projectType', 'message', 'status', 'source', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'projectType', 'message', 'status', 'source', 'notes', 'createdAt', 'updatedAt'])
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
         && isValidEmail(data.email)
-        && isValidProjectType(data.projectType)
+        && data.projectType is string && data.projectType in [
+          'Software Development',
+          'Website Development',
+          'AI & Automation',
+          'Custom Digital Solutions',
+          'Digital Control Inquiry',
+          'General Inquiry'
+        ]
         && data.message is string && data.message.size() >= 15 && data.message.size() <= 2500
-        && isValidInquiryStatus(data.status)
-        && isValidInquirySource(data.source)
-        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1500))
+        && data.status is string && data.status in ['new', 'reviewed', 'replied', 'archived']
+        && data.source is string && data.source in ['website_contact', 'product_drawer']
+        && isOptString(data, 'notes', 1500)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
-    function isValidWaitlistStatus(val) {
-      return val is string && val in ['active', 'notified', 'archived'];
-    }
-
-    function isValidWaitlistSignup(data) {
-      return data.keys().hasAll([
-          'email',
-          'productId',
-          'status',
-          'createdAt',
-          'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'email',
-          'name',
-          'productId',
-          'status',
-          'createdAt',
-          'updatedAt'
-        ])
-        && isValidEmail(data.email)
-        && (!('name' in data) || (data.name is string && data.name.size() <= 100))
-        && data.productId is string && data.productId in ['digital-control']
-        && isValidWaitlistStatus(data.status)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    // Contact Inquiries: public create (strictly validated), strictly admin-only read/update/delete
     match /inquiries/{inquiryId} {
       allow get: if isValidId(inquiryId) && isAdmin();
       allow list: if isAdmin();
-
       allow create: if isValidId(inquiryId)
         && isValidInquiry(incoming())
         && incoming().status == 'new'
         && (!('notes' in incoming()) || incoming().notes == '')
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-
       allow update: if isAdmin()
         && isValidId(inquiryId)
         && isValidInquiry(incoming())
@@ -144,21 +122,29 @@ service cloud.firestore {
         && incoming().source == existing().source
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-
       allow delete: if isAdmin() && isValidId(inquiryId);
     }
 
-    // Product Waitlist Signups: public create (strictly validated), strictly admin-only read/update/delete
+    // --- Existing Waitlist ---
+    function isValidWaitlistSignup(data) {
+      return data.keys().hasAll(['email', 'productId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'productId', 'status', 'createdAt', 'updatedAt'])
+        && isValidEmail(data.email)
+        && isOptString(data, 'name', 100)
+        && data.productId is string && data.productId in ['digital-control']
+        && data.status is string && data.status in ['active', 'notified', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /waitlist/{signupId} {
       allow get: if isValidId(signupId) && isAdmin();
       allow list: if isAdmin();
-
       allow create: if isValidId(signupId)
         && isValidWaitlistSignup(incoming())
         && incoming().status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-
       allow update: if isAdmin()
         && isValidId(signupId)
         && isValidWaitlistSignup(incoming())
@@ -167,13 +153,477 @@ service cloud.firestore {
         && incoming().productId == existing().productId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-
       allow delete: if isAdmin() && isValidId(signupId);
     }
 
-    // Admin lookup records: managed strictly outside client SDKs
+    // --- Support Admins (Owner-managed only) ---
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'permissions', 'createdAt'])
+        && isValidEmail(data.email)
+        && isOptString(data, 'name', 100)
+        && data.role == 'support_admin'
+        && (!('permissions' in data) || isBoundedStringList(data.permissions, 10))
+        && data.createdAt is timestamp;
+    }
+
     match /admins/{adminId} {
-      allow read, write: if false;
+      allow get: if isValidId(adminId) && (isOwner() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isOwner();
+      allow create: if isOwner() && isValidId(adminId) && isValidAdminRecord(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner() && isValidId(adminId);
+    }
+
+    // --- Users ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && isValidEmail(data.email)
+        && isOptString(data, 'displayName', 120)
+        && data.role is string && data.role in ['owner', 'support_admin', 'client']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || (isSignedIn() && request.auth.uid == userId));
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && (incoming().role == 'client' || (isOwner() && incoming().role == 'owner'))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt'])) ||
+          (isVerifiedUser() && request.auth.uid == userId && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isOwner() && isValidId(userId);
+    }
+
+    // --- Clients ---
+    function isValidClientRecord(data) {
+      return data.keys().hasAll(['fullName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['fullName', 'organization', 'email', 'phone', 'country', 'city', 'preferredContact', 'notes', 'createdAt', 'updatedAt'])
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && isValidEmail(data.email)
+        && isOptString(data, 'organization', 140)
+        && isOptString(data, 'phone', 40)
+        && isOptString(data, 'country', 80)
+        && isOptString(data, 'city', 80)
+        && isOptString(data, 'preferredContact', 40)
+        && isOptString(data, 'notes', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /clients/{clientId} {
+      allow get: if isValidId(clientId) && (isAdmin() || isMatchingClientEmail(existing().email));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().email == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(clientId) && isValidClientRecord(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(clientId) && isValidClientRecord(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'organization', 'email', 'phone', 'country', 'city', 'preferredContact', 'notes', 'updatedAt']);
+      allow delete: if isOwner() && isValidId(clientId);
+    }
+
+    // --- Website Development Requests (10-step wizard) ---
+    function isValidWebsiteRequest(data) {
+      return data.keys().hasAll(['requestRef', 'fullName', 'email', 'projectCategories', 'budgetRange', 'privacyConsent', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'requestRef', 'fullName', 'businessName', 'email', 'phone', 'country', 'city', 'preferredContact',
+          'projectCategories', 'customCategoryDetails',
+          'businessSummary', 'mainPurpose', 'problemSolved', 'targetAudience', 'uniqueValue', 'isRedesign', 'existingWebsiteUrl',
+          'selectedPages', 'customPages',
+          'selectedFeatures', 'advancedFeatureNotes',
+          'preferredColors', 'designStyle', 'referenceWebsites', 'referenceLikes', 'hasLogo', 'hasBrandGuidelines', 'hasContent', 'referenceFileLinks',
+          'hasDomain', 'hasHosting', 'needsMigration', 'needsSetupAssistance', 'hasBusinessEmail', 'thirdPartyIntegrations',
+          'budgetRange', 'desiredStart', 'desiredLaunch', 'deadlineFlexible', 'deadlineReason',
+          'additionalRequirements', 'competitorWebsites', 'otherInfo', 'supportingDocLinks',
+          'privacyConsent', 'status', 'internalNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.requestRef is string && data.requestRef.size() >= 4 && data.requestRef.size() <= 40
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && isValidEmail(data.email)
+        && isBoundedStringList(data.projectCategories, 15) && data.projectCategories.size() >= 1
+        && data.budgetRange is string && data.budgetRange.size() >= 1 && data.budgetRange.size() <= 80
+        && data.privacyConsent == true
+        && data.status is string && data.status in ['new', 'under_review', 'info_requested', 'accepted_for_proposal', 'converted', 'declined', 'archived']
+        && isOptString(data, 'businessName', 140)
+        && isOptString(data, 'phone', 40)
+        && isOptString(data, 'country', 80)
+        && isOptString(data, 'city', 80)
+        && isOptString(data, 'preferredContact', 40)
+        && isOptString(data, 'customCategoryDetails', 1500)
+        && isOptString(data, 'businessSummary', 1500)
+        && isOptString(data, 'mainPurpose', 1000)
+        && isOptString(data, 'problemSolved', 1000)
+        && isOptString(data, 'targetAudience', 600)
+        && isOptString(data, 'uniqueValue', 600)
+        && (!('isRedesign' in data) || data.isRedesign in ['new', 'redesign'])
+        && isOptString(data, 'existingWebsiteUrl', 300)
+        && (!('selectedPages' in data) || isBoundedStringList(data.selectedPages, 30))
+        && isOptString(data, 'customPages', 600)
+        && (!('selectedFeatures' in data) || isBoundedStringList(data.selectedFeatures, 30))
+        && isOptString(data, 'advancedFeatureNotes', 2000)
+        && isOptString(data, 'preferredColors', 300)
+        && isOptString(data, 'designStyle', 200)
+        && isOptString(data, 'referenceWebsites', 1000)
+        && isOptString(data, 'referenceLikes', 1000)
+        && isOptString(data, 'hasLogo', 30)
+        && isOptString(data, 'hasBrandGuidelines', 30)
+        && isOptString(data, 'hasContent', 30)
+        && isOptString(data, 'referenceFileLinks', 1000)
+        && isOptString(data, 'hasDomain', 30)
+        && isOptString(data, 'hasHosting', 30)
+        && isOptString(data, 'needsMigration', 30)
+        && isOptString(data, 'needsSetupAssistance', 30)
+        && isOptString(data, 'hasBusinessEmail', 30)
+        && isOptString(data, 'thirdPartyIntegrations', 800)
+        && isOptString(data, 'desiredStart', 80)
+        && isOptString(data, 'desiredLaunch', 80)
+        && isOptString(data, 'deadlineFlexible', 30)
+        && isOptString(data, 'deadlineReason', 500)
+        && isOptString(data, 'additionalRequirements', 2000)
+        && isOptString(data, 'competitorWebsites', 800)
+        && isOptString(data, 'otherInfo', 1500)
+        && isOptString(data, 'supportingDocLinks', 1000)
+        && isOptString(data, 'internalNotes', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /websiteRequests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || isMatchingClientEmail(existing().email));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().email == request.auth.token.email);
+      allow create: if isValidId(requestId)
+        && isValidWebsiteRequest(incoming())
+        && incoming().status == 'new'
+        && (!('internalNotes' in incoming()) || incoming().internalNotes == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && isValidWebsiteRequest(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'updatedAt'])
+        && incoming().requestRef == existing().requestRef
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner() && isValidId(requestId);
+    }
+
+    // --- Consultations ---
+    function isValidConsultation(data) {
+      return data.keys().hasAll(['refCode', 'clientName', 'clientEmail', 'preferredDate', 'preferredTime', 'timezone', 'format', 'topic', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'refCode', 'clientName', 'clientEmail', 'clientPhone', 'preferredDate', 'preferredTime',
+          'timezone', 'format', 'topic', 'status', 'meetingDetails', 'proposedDate', 'proposedTime',
+          'rescheduleNote', 'internalNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.refCode is string && data.refCode.size() >= 3 && data.refCode.size() <= 40
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120
+        && isValidEmail(data.clientEmail)
+        && isOptString(data, 'clientPhone', 40)
+        && data.preferredDate is string && data.preferredDate.size() >= 8 && data.preferredDate.size() <= 20
+        && data.preferredTime is string && data.preferredTime.size() >= 3 && data.preferredTime.size() <= 20
+        && data.timezone is string && data.timezone.size() >= 2 && data.timezone.size() <= 60
+        && data.format is string && data.format in ['online', 'phone']
+        && data.topic is string && data.topic.size() >= 5 && data.topic.size() <= 1500
+        && data.status is string && data.status in ['requested', 'confirmed', 'rescheduled', 'reschedule_requested', 'completed', 'cancelled', 'declined']
+        && isOptString(data, 'meetingDetails', 800)
+        && isOptString(data, 'proposedDate', 20)
+        && isOptString(data, 'proposedTime', 20)
+        && isOptString(data, 'rescheduleNote', 600)
+        && isOptString(data, 'internalNotes', 1200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /consultations/{consultationId} {
+      allow get: if isValidId(consultationId) && (isAdmin() || isMatchingClientEmail(existing().clientEmail));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email);
+      allow create: if isValidId(consultationId)
+        && isValidConsultation(incoming())
+        && incoming().status == 'requested'
+        && (!('internalNotes' in incoming()) || incoming().internalNotes == '')
+        && (!('meetingDetails' in incoming()) || incoming().meetingDetails == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(consultationId) && isValidConsultation(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'meetingDetails', 'proposedDate', 'proposedTime', 'preferredDate', 'preferredTime', 'internalNotes', 'updatedAt'])) ||
+        (isMatchingClientEmail(existing().clientEmail) && incoming().status == 'reschedule_requested' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rescheduleNote', 'updatedAt']))
+      );
+      allow delete: if isOwner() && isValidId(consultationId);
+    }
+
+    // --- Projects ---
+    function isValidProject(data) {
+      return data.keys().hasAll(['name', 'clientName', 'clientEmail', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'name', 'clientName', 'clientEmail', 'requestId', 'description', 'scope',
+          'status', 'startDate', 'targetDate', 'nextMilestone', 'previewUrl',
+          'internalNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 120
+        && isValidEmail(data.clientEmail)
+        && isValidProjectStatus(data.status)
+        && isOptString(data, 'requestId', 128)
+        && isOptString(data, 'description', 2000)
+        && isOptString(data, 'scope', 3000)
+        && isOptString(data, 'startDate', 20)
+        && isOptString(data, 'targetDate', 20)
+        && isOptString(data, 'nextMilestone', 200)
+        && isOptString(data, 'previewUrl', 400)
+        && isOptString(data, 'internalNotes', 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (isAdmin() || isMatchingClientEmail(existing().clientEmail));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(projectId) && isValidProject(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isValidProject(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'clientName', 'clientEmail', 'description', 'scope', 'status', 'startDate', 'targetDate', 'nextMilestone', 'previewUrl', 'internalNotes', 'updatedAt'])) ||
+        (isMatchingClientEmail(existing().clientEmail) && existing().status == 'Awaiting approval' && incoming().status == 'Confirmed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isOwner() && isValidId(projectId);
+    }
+
+    // --- Milestones ---
+    function isValidMilestone(data) {
+      return data.keys().hasAll(['projectId', 'clientEmail', 'title', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['projectId', 'clientEmail', 'title', 'description', 'dueDate', 'completed', 'createdAt', 'updatedAt'])
+        && isValidId(data.projectId)
+        && isValidEmail(data.clientEmail)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && isOptString(data, 'description', 800)
+        && isOptString(data, 'dueDate', 20)
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /projectMilestones/{milestoneId} {
+      allow get: if isValidId(milestoneId) && (isAdmin() || isMatchingClientEmail(existing().clientEmail));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(milestoneId) && isValidMilestone(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(milestoneId) && isValidMilestone(incoming()) && incoming().projectId == existing().projectId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'dueDate', 'completed', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(milestoneId);
+    }
+
+    // --- Proposals ---
+    function isValidProposal(data) {
+      return data.keys().hasAll(['projectId', 'clientEmail', 'title', 'pricingAmount', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'projectId', 'clientEmail', 'title', 'overview', 'scopeOfWork', 'includedFeatures',
+          'deliverables', 'estimatedTimeline', 'pricingAmount', 'paymentTerms', 'exclusions',
+          'validUntil', 'status', 'clientDecisionNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.projectId)
+        && isValidEmail(data.clientEmail)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.pricingAmount is string && data.pricingAmount.size() >= 1 && data.pricingAmount.size() <= 100
+        && data.status is string && data.status in ['draft', 'sent', 'accepted', 'revision_requested', 'declined']
+        && isOptString(data, 'overview', 2000)
+        && isOptString(data, 'scopeOfWork', 3000)
+        && isOptString(data, 'includedFeatures', 2000)
+        && isOptString(data, 'deliverables', 1500)
+        && isOptString(data, 'estimatedTimeline', 120)
+        && isOptString(data, 'paymentTerms', 800)
+        && isOptString(data, 'exclusions', 1200)
+        && isOptString(data, 'validUntil', 20)
+        && isOptString(data, 'clientDecisionNote', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /proposals/{proposalId} {
+      allow get: if isValidId(proposalId) && (isAdmin() || (isMatchingClientEmail(existing().clientEmail) && existing().status != 'draft'));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email && existing().status != 'draft');
+      allow create: if isAdmin() && isValidId(proposalId) && isValidProposal(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(proposalId) && isValidProposal(incoming()) && incoming().projectId == existing().projectId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'overview', 'scopeOfWork', 'includedFeatures', 'deliverables', 'estimatedTimeline', 'pricingAmount', 'paymentTerms', 'exclusions', 'validUntil', 'status', 'updatedAt'])) ||
+        (isMatchingClientEmail(existing().clientEmail) && existing().status == 'sent' && incoming().status in ['accepted', 'revision_requested', 'declined'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientDecisionNote', 'updatedAt']))
+      );
+      allow delete: if isOwner() && isValidId(proposalId);
+    }
+
+    // --- Messages ---
+    function isValidMessage(data) {
+      return data.keys().hasAll(['projectId', 'clientEmail', 'senderEmail', 'senderName', 'senderRole', 'category', 'body', 'createdAt'])
+        && data.keys().hasOnly(['projectId', 'clientEmail', 'senderEmail', 'senderName', 'senderRole', 'category', 'body', 'createdAt'])
+        && isValidId(data.projectId)
+        && isValidEmail(data.clientEmail)
+        && isValidEmail(data.senderEmail)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && data.senderRole is string && data.senderRole in ['studio', 'client']
+        && data.category is string && data.category in ['message', 'update', 'support']
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2500
+        && data.createdAt is timestamp;
+    }
+
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && (isAdmin() || isMatchingClientEmail(existing().clientEmail));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email);
+      allow create: if isValidId(messageId) && isValidMessage(incoming()) && incoming().createdAt == request.time && (
+        (isAdmin() && incoming().senderRole == 'studio') ||
+        (isMatchingClientEmail(incoming().clientEmail) && incoming().senderEmail == request.auth.token.email && incoming().senderRole == 'client')
+      );
+      allow update: if false;
+      allow delete: if isOwner() && isValidId(messageId);
+    }
+
+    // --- Project Files (Secure HTTPS references + metadata) ---
+    function isValidProjectFile(data) {
+      return data.keys().hasAll(['projectId', 'clientEmail', 'fileName', 'fileUrl', 'category', 'uploadedByRole', 'sharedWithClient', 'createdAt'])
+        && data.keys().hasOnly(['projectId', 'clientEmail', 'fileName', 'fileUrl', 'category', 'version', 'uploadedByRole', 'sharedWithClient', 'notes', 'createdAt'])
+        && isValidId(data.projectId)
+        && isValidEmail(data.clientEmail)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && isSafeHttpsUrl(data.fileUrl)
+        && data.category is string && data.category in ['logo', 'brand', 'content', 'reference', 'document', 'deliverable']
+        && isOptString(data, 'version', 24)
+        && data.uploadedByRole is string && data.uploadedByRole in ['studio', 'client']
+        && data.sharedWithClient is bool
+        && isOptString(data, 'notes', 500)
+        && data.createdAt is timestamp;
+    }
+
+    match /projectFiles/{fileId} {
+      allow get: if isValidId(fileId) && (isAdmin() || (isMatchingClientEmail(existing().clientEmail) && existing().sharedWithClient == true));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email && existing().sharedWithClient == true);
+      allow create: if isValidId(fileId) && isValidProjectFile(incoming()) && incoming().createdAt == request.time && (
+        isAdmin() ||
+        (isMatchingClientEmail(incoming().clientEmail) && incoming().uploadedByRole == 'client' && incoming().sharedWithClient == true)
+      );
+      allow update: if isAdmin() && isValidId(fileId) && isValidProjectFile(incoming()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'fileUrl', 'category', 'version', 'sharedWithClient', 'notes']);
+      allow delete: if isAdmin() && isValidId(fileId);
+    }
+
+    // --- Deliverables ---
+    function isValidDeliverable(data) {
+      return data.keys().hasAll(['projectId', 'clientEmail', 'title', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['projectId', 'clientEmail', 'title', 'description', 'previewUrl', 'version', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.projectId)
+        && isValidEmail(data.clientEmail)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && isOptString(data, 'description', 1500)
+        && isOptString(data, 'previewUrl', 500)
+        && isOptString(data, 'version', 24)
+        && data.status is string && data.status in ['ready_for_review', 'approved', 'changes_requested']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /deliverables/{deliverableId} {
+      allow get: if isValidId(deliverableId) && (isAdmin() || isMatchingClientEmail(existing().clientEmail));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email);
+      allow create: if isAdmin() && isValidId(deliverableId) && isValidDeliverable(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(deliverableId) && isValidDeliverable(incoming()) && incoming().projectId == existing().projectId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'previewUrl', 'version', 'status', 'updatedAt'])) ||
+        (isMatchingClientEmail(existing().clientEmail) && incoming().status in ['approved', 'changes_requested'] && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isOwner() && isValidId(deliverableId);
+    }
+
+    // --- Approvals (Immutable Client Decisions) ---
+    function isValidApproval(data) {
+      return data.keys().hasAll(['projectId', 'deliverableId', 'clientEmail', 'decision', 'createdAt'])
+        && data.keys().hasOnly(['projectId', 'deliverableId', 'clientEmail', 'decision', 'comment', 'createdAt'])
+        && isValidId(data.projectId)
+        && isValidId(data.deliverableId)
+        && isValidEmail(data.clientEmail)
+        && data.decision is string && data.decision in ['approved', 'changes_requested']
+        && isOptString(data, 'comment', 1500)
+        && data.createdAt is timestamp;
+    }
+
+    match /approvals/{approvalId} {
+      allow get: if isValidId(approvalId) && (isAdmin() || isMatchingClientEmail(existing().clientEmail));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().clientEmail == request.auth.token.email);
+      allow create: if isValidId(approvalId) && isValidApproval(incoming()) && incoming().createdAt == request.time && (isAdmin() || isMatchingClientEmail(incoming().clientEmail));
+      allow update: if false;
+      allow delete: if isOwner() && isValidId(approvalId);
+    }
+
+    // --- Notifications ---
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientRole', 'recipientEmail', 'title', 'message', 'type', 'read', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['recipientRole', 'recipientEmail', 'title', 'message', 'type', 'read', 'createdAt', 'updatedAt'])
+        && data.recipientRole is string && data.recipientRole in ['studio', 'client']
+        && data.recipientEmail is string && data.recipientEmail.size() <= 254
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.type is string && data.type in ['request', 'consultation', 'proposal', 'message', 'approval', 'project']
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && ((isAdmin() && existing().recipientRole == 'studio') || isMatchingClientEmail(existing().recipientEmail));
+      allow list: if (isAdmin() && existing().recipientRole == 'studio') || (isVerifiedUser() && existing().recipientEmail == request.auth.token.email);
+      allow create: if isValidId(notificationId) && isValidNotification(incoming()) && incoming().read == false && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+        isAdmin() ||
+        (incoming().recipientRole == 'studio' && incoming().type in ['request', 'consultation', 'message', 'approval', 'proposal'])
+      );
+      allow update: if isValidId(notificationId) && isValidNotification(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']) && (
+        (isAdmin() && existing().recipientRole == 'studio') ||
+        isMatchingClientEmail(existing().recipientEmail)
+      );
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    // --- Audit Logs (Immutable) ---
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && isValidEmail(data.actorEmail)
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 120
+        && data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 60
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isOwner();
+      allow list: if isOwner();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming()) && incoming().actorEmail == request.auth.token.email && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --- System Settings (Public read for wizard/consultation config, Owner write) ---
+    function isValidSystemSettings(data) {
+      return data.keys().hasAll(['budgetRanges', 'projectCategories', 'consultationTimezone', 'consultationDays', 'consultationSlots', 'updatedAt'])
+        && data.keys().hasOnly(['budgetRanges', 'projectCategories', 'consultationTimezone', 'consultationDays', 'consultationSlots', 'contactEmail', 'contactPhone', 'notificationNote', 'updatedAt'])
+        && isBoundedStringList(data.budgetRanges, 20)
+        && isBoundedStringList(data.projectCategories, 30)
+        && data.consultationTimezone is string && data.consultationTimezone.size() >= 2 && data.consultationTimezone.size() <= 60
+        && isBoundedStringList(data.consultationDays, 7)
+        && isBoundedStringList(data.consultationSlots, 24)
+        && isOptString(data, 'contactEmail', 254)
+        && isOptString(data, 'contactPhone', 40)
+        && isOptString(data, 'notificationNote', 300)
+        && data.updatedAt is timestamp;
+    }
+
+    match /systemSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create, update: if isOwner() && isValidId(settingId) && isValidSystemSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

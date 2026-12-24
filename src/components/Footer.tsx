@@ -5,9 +5,19 @@ interface FooterProps {
   onNavigate: (href: string) => void;
   onOpenLegal: (path: '/privacy' | '/terms') => void;
   onOpenAdmin: () => void;
+  onRequestWebsite: () => void;
+  onBookConsultation: () => void;
+  onOpenPortal: () => void;
 }
 
-export function Footer({ onNavigate, onOpenLegal, onOpenAdmin }: FooterProps) {
+export function Footer({
+  onNavigate,
+  onOpenLegal,
+  onOpenAdmin,
+  onRequestWebsite,
+  onBookConsultation,
+  onOpenPortal,
+}: FooterProps) {
   const currentYear = new Date().getFullYear();
   const activeSocialLinks = SITE_CONFIG.socialLinks.filter(
     (item) => item.url && item.url.trim().length > 0 && /^https?:\/\//i.test(item.url.trim())
@@ -18,7 +28,7 @@ export function Footer({ onNavigate, onOpenLegal, onOpenAdmin }: FooterProps) {
       <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
         <div className="grid grid-cols-1 gap-12 md:grid-cols-12 md:gap-8">
           {/* Brand summary */}
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <a
               href="#home"
               onClick={(e) => {
@@ -96,10 +106,46 @@ export function Footer({ onNavigate, onOpenLegal, onOpenAdmin }: FooterProps) {
             </ul>
           </div>
 
-          {/* Products */}
-          <div className="md:col-span-2">
-            <h2 className="text-sm font-semibold text-white">Products</h2>
+          {/* Platform & Products */}
+          <div className="md:col-span-3">
+            <h2 className="text-sm font-semibold text-white">Start a Project</h2>
             <ul className="mt-4 space-y-3">
+              <li>
+                <a
+                  href="/request-website"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onRequestWebsite();
+                  }}
+                  className="text-sm text-[#A5AAB9] transition-colors hover:text-white"
+                >
+                  Request a Website
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/book-consultation"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onBookConsultation();
+                  }}
+                  className="text-sm text-[#A5AAB9] transition-colors hover:text-white"
+                >
+                  Book a Consultation
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/portal"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenPortal();
+                  }}
+                  className="text-sm text-[#A5AAB9] transition-colors hover:text-white"
+                >
+                  Client Portal
+                </a>
+              </li>
               {SITE_CONFIG.products.map((product) => (
                 <li key={product.id}>
                   <a
@@ -145,6 +191,16 @@ export function Footer({ onNavigate, onOpenLegal, onOpenAdmin }: FooterProps) {
               Terms of Service
             </a>
             <a
+              href="/portal"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenPortal();
+              }}
+              className="text-xs font-medium text-[#A5AAB9] transition-colors hover:text-white"
+            >
+              Client Portal
+            </a>
+            <a
               href="/admin"
               onClick={(e) => {
                 e.preventDefault();
@@ -152,7 +208,7 @@ export function Footer({ onNavigate, onOpenLegal, onOpenAdmin }: FooterProps) {
               }}
               className="text-xs font-medium text-[#A5AAB9]/80 transition-colors hover:text-[#9164FF]"
             >
-              Studio Inbox
+              Studio Admin
             </a>
           </div>
         </div>

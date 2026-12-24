@@ -7,9 +7,19 @@ interface HeaderProps {
   activeSection: string;
   currentPath: string;
   onNavigate: (href: string) => void;
+  onRequestWebsite: () => void;
+  onBookConsultation: () => void;
+  onOpenPortal: () => void;
 }
 
-export function Header({ activeSection, currentPath, onNavigate }: HeaderProps) {
+export function Header({
+  activeSection,
+  currentPath,
+  onNavigate,
+  onRequestWebsite,
+  onBookConsultation,
+  onOpenPortal,
+}: HeaderProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -96,10 +106,10 @@ export function Header({ activeSection, currentPath, onNavigate }: HeaderProps) 
         <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
-            onClick={() => handleLinkClick('#contact')}
+            onClick={onRequestWebsite}
             className="hidden cursor-pointer rounded-xl bg-[#9164FF] px-4 py-2 text-sm font-medium text-white whitespace-nowrap shrink-0 transition-colors duration-200 hover:bg-[#8152f5] md:inline-flex"
           >
-            Get In Touch
+            Request a Website
           </button>
 
           <button
@@ -146,14 +156,37 @@ export function Header({ activeSection, currentPath, onNavigate }: HeaderProps) 
                 </a>
               );
             })}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onBookConsultation();
+              }}
+              className="flex min-h-[48px] cursor-pointer items-center text-left text-base font-medium text-[#A5AAB9] transition-colors hover:text-white"
+            >
+              Book a Consultation
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenPortal();
+              }}
+              className="flex min-h-[48px] cursor-pointer items-center text-left text-base font-medium text-[#A5AAB9] transition-colors hover:text-white"
+            >
+              Client Portal
+            </button>
           </div>
           <div className="mt-5">
             <button
               type="button"
-              onClick={() => handleLinkClick('#contact')}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onRequestWebsite();
+              }}
               className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#9164FF] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#8152f5]"
             >
-              Get In Touch
+              Request a Website
             </button>
           </div>
         </nav>
